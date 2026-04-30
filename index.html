@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>评委匹配系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { background: white; padding: 20px 30px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .header h1 { color: #333; font-size: 24px; }
+        .section { background: white; padding: 24px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .section-title { font-size: 18px; color: #333; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 2px solid #eee; }
+        .upload-area { border: 2px dashed #ddd; border-radius: 12px; padding: 24px 32px; text-align: center; transition: all 0.3s; cursor: pointer; position: relative; overflow: hidden; min-height: 120px; flex: 1; }
+        .upload-area:hover { border-color: #667eea; background: #f8f9ff; }
+        .upload-area.dragover { border-color: #667eea; background: #f0f4ff; }
+        .upload-icon { font-size: 32px; margin-bottom: 12px; display: block; }
+        .upload-text { color: #666; font-size: 14px; display: block; margin-bottom: 12px; }
+        .upload-btn { display: inline-block; padding: 12px 32px; background: #667eea; color: white; border-radius: 8px; cursor: pointer; transition: background 0.3s; font-size: 14px; font-weight: 500; }
+        .upload-btn:hover { background: #5a6fd6; }
+        .file-input { display: none; }
+        .upload-label { cursor: pointer; display: inline-block; }
+        .upload-info { margin-top: 16px; color: #888; font-size: 14px; }
+        .config-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+        .config-label { width: 280px; font-weight: 500; color: #333; white-space: nowrap; }
+        .config-input { padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; min-width: 150px; }
+        .config-input:focus { outline: none; border-color: #667eea; }
+        .rule-item { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 16px; background: #f8f9fa; border-radius: 12px; flex-wrap: wrap; }
+        .rule-select { padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; min-width: 150px; }
+        .rule-select:focus { outline: none; border-color: #667eea; }
+        .condition-select { min-width: 140px; }
+        .remove-rule { width: 36px; height: 36px; border: none; background: #ff4757; color: white; border-radius: 50%; cursor: pointer; font-size: 16px; }
+        .remove-rule:hover { background: #ff3344; }
+        .rules-section { position: relative; }
+        .rules-header { display: flex; margin-bottom: 12px; font-weight: 500; color: #666; font-size: 14px; }
+        .col-judge { flex: 1; text-align: center; }
+        .col-condition { flex: 0 0 140px; text-align: center; }
+        .col-candidate { flex: 1; text-align: center; }
+        .col-action { flex: 0 0 40px; }
+        .rule-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+        .rule-row .condition-select { flex: 0 0 140px; }
+        .rule-add-btn { width: 36px; height: 36px; border: 1px solid #667eea; background: white; color: #667eea; border-radius: 8px; cursor: pointer; font-size: 18px; }
+        .rule-add-btn:hover { background: #f0f4ff; }
+        .rule-remove-btn { width: 36px; height: 36px; border: none; background: #ff4757; color: white; border-radius: 8px; cursor: pointer; font-size: 16px; }
+        .rule-remove-btn:hover { background: #ff3344; }
+        .rules-count { position: absolute; right: 0; top: 32px; color: #999; font-size: 13px; }
+        .rules-section:last-child .rules-count { top: calc(32px + 16px); }
+        .col-index { text-align: center; width: 40px; }
+        .rule-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+        .rule-index { width: 40px; text-align: center; font-weight: bold; color: #666; font-size: 14px; }
+        .tag-select-wrapper { flex: 1; position: relative; }
+        .tag-select-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; min-height: 38px; cursor: pointer; background: white; }
+        .tag-select-tags:hover { border-color: #667eea; }
+        .tag-select-tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: #667eea; color: white; border-radius: 16px; font-size: 13px; }
+        .tag-select-tag .tag-remove { cursor: pointer; font-size: 14px; }
+        .tag-select-tag .tag-remove:hover { opacity: 0.8; }
+        .tag-select-placeholder { color: #999; font-size: 14px; }
+        .tag-select-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 12px; color: #666; cursor: pointer; }
+        .tag-select-dropdown { position: absolute; top: 100%; left: 0; right: 0; margin-top: 4px; border: 1px solid #ddd; border-radius: 8px; background: white; z-index: 100; max-height: 200px; overflow-y: auto; display: none; }
+        .tag-select-dropdown.show { display: block; }
+        .tag-select-option { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f0f0f0; }
+        .tag-select-option:last-child { border-bottom: none; }
+        .tag-select-option:hover { background: #f0f4ff; }
+        .tag-select-option.selected { background: #667eea; color: white; }
+        .tag-select-option .check-icon { float: right; }
+        .tag-select-search { width: 100%; padding: 8px 12px; border: none; border-bottom: 1px solid #ddd; border-radius: 8px 8px 0 0; font-size: 14px; box-sizing: border-box; }
+        .tag-select-search:focus { outline: none; }
+        .add-rule { display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: #667eea; color: white; border: none; border-radius: 8px; cursor: pointer; margin-top: 16px; }
+        .add-rule:hover { background: #5a6fd6; }
+        .advanced-options { display: flex; flex-direction: column; gap: 16px; }
+        .option-item { display: flex; align-items: center; gap: 12px; }
+        .option-checkbox { width: 20px; height: 20px; }
+        .option-label { font-size: 15px; color: #333; }
+        .failure-strategy { margin-left: 32px; margin-top: 12px; display: none; }
+        .failure-strategy.active { display: block; }
+        .btn-section { display: flex; justify-content: center; gap: 20px; padding: 20px; }
+        .match-btn { padding: 16px 48px; font-size: 18px; font-weight: 600; color: white; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; border-radius: 12px; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+        .match-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4); }
+        .match-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .match-btn.secondary { background: #6c757d; margin-left: 16px; }
+        .match-btn.secondary:hover { box-shadow: 0 8px 25px rgba(108, 117, 125, 0.4); }
+        .match-btn.rematch-btn { background: linear-gradient(135deg, #56ccf2 0%, #2f80ed 100%); margin-left: 16px; }
+        .match-btn.rematch-btn:hover { box-shadow: 0 8px 25px rgba(39, 130, 228, 0.4); }
+        .match-btn.rematch-btn.loading { background: #a0c4e8; cursor: not-allowed; opacity: 0.7; }
+        .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid #ffffff; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 8px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .download-section { display: flex; justify-content: center; gap: 20px; margin-top: 20px; }
+        .download-btn { padding: 12px 32px; font-size: 15px; color: white; background: #28a745; border: none; border-radius: 8px; cursor: pointer; text-decoration: none; }
+        .download-btn:hover { background: #218838; }
+        .download-btn.secondary { background: #6c757d; }
+        .download-btn.secondary:hover { background: #5a6268; }
+        .data-preview { max-height: 200px; overflow-y: auto; margin-top: 16px; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .data-table th, .data-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        .data-table th { background: #f5f5f5; font-weight: 600; }
+        .status-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+        .status-success { background: #d4edda; color: #155724; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .error-message { color: #dc3545; font-size: 14px; margin-top: 8px; }
+        .info-text { color: #6c757d; font-size: 14px; margin-top: 8px; }
+        .match-result { margin-top: 20px; padding: 20px; background: #e8f5e9; border-radius: 12px; }
+        .result-summary { display: flex; gap: 30px; flex-wrap: wrap; }
+        .summary-item { font-size: 15px; }
+        .summary-value { font-weight: 600; color: #28a745; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 评委匹配系统</h1>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">📁 数据上传</h2>
+            <div>
+                <h3 style="margin-bottom: 12px; color: #555;">上传Excel文件（需包含三个sheets：评委表1、评委表2、候选人表）</h3>
+                <div style="display: flex; gap: 16px; align-items: flex-start;">
+                    <div class="upload-area" id="dataUpload">
+                        <div class="upload-icon">📊</div>
+                        <div class="upload-text">点击或拖拽上传Excel文件</div>
+                        <label class="upload-label upload-btn" for="dataFile">选择文件</label>
+                        <input type="file" class="file-input" id="dataFile" accept=".xlsx,.xls">
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <a href="评委匹配_模版.xlsx" class="download-btn" download style="white-space: nowrap;">📥 下载模板文件</a>
+                        <div style="color: #6c757d; font-size: 13px;">
+                            <div>• 模板包含正确的表头结构</div>
+                            <div>• 请按模板格式填写数据</div>
+                            <div>• 支持 .xlsx, .xls 格式</div>
+                            <div>• 注意"级别"必须转化为阿拉伯数字</div>
+                            <div>• 如级别为保密信息，建议评委姓名和候选人姓名脱敏为代号上传</div>
+                        </div>
+                    </div>
+                </div>
+                <div id="uploadStatus" class="status-badge status-pending" style="margin-top: 8px;">未上传</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">⚙️ 匹配参数配置</h2>
+            
+            <div class="config-row">
+                <span class="config-label">每位候选人匹配评委表1评委数量：</span>
+                <input type="number" class="config-input" id="judge1Count" value="3" min="1" max="10">
+            </div>
+            <div class="config-row">
+                <span class="config-label">每位候选人匹配评委表2评委数量：</span>
+                <input type="number" class="config-input" id="judge2Count" value="3" min="1" max="10">
+            </div>
+            <div class="config-row">
+                <span class="config-label">评委表1每位评委最高评审数量：</span>
+                <input type="number" class="config-input" id="judge1MaxLoad" value="10" min="1" max="100">
+            </div>
+            <div class="config-row">
+                <span class="config-label">评委表2每位评委最高评审数量：</span>
+                <input type="number" class="config-input" id="judge2MaxLoad" value="10" min="1" max="100">
+            </div>
+
+            <div style="margin-top: 24px;">
+                <div id="rulesContainer">
+                    <div class="rules-section">
+                        <h3 style="margin-bottom: 16px; color: #555; font-size: 16px;">评委表1配置（可多选）</h3>
+                        <div class="rules-header">
+                            <div class="col-index">序号</div>
+                            <div class="col-judge">评委表字段</div>
+                            <div class="col-condition">条件判定</div>
+                            <div class="col-candidate">候选人表字段</div>
+                            <div class="col-action"></div>
+                        </div>
+                        <div id="rulesContainer1">
+                            <div class="rule-row">
+                                <div class="rule-index">1-1</div>
+                                <div class="tag-select-wrapper">
+                                    <div class="tag-select-tags" id="judge1Tags_0" onclick="toggleDropdown('judge1Dropdown_0')"><span class="tag-select-placeholder">请选择字段</span></div>
+                                    <div class="tag-select-dropdown" id="judge1Dropdown_0">
+                                        <input type="text" class="tag-select-search" placeholder="搜索字段..." oninput="filterOptions('judge1Dropdown_0', this.value)">
+                                        <div class="tag-select-option" data-value="组织1" onclick="toggleOption('judge1', 0, '组织1')">组织1</div>
+                                        <div class="tag-select-option" data-value="组织2" onclick="toggleOption('judge1', 0, '组织2')">组织2</div>
+                                        <div class="tag-select-option" data-value="方向A类别1" onclick="toggleOption('judge1', 0, '方向A类别1')">方向A类别1</div>
+                                        <div class="tag-select-option" data-value="方向A类别2" onclick="toggleOption('judge1', 0, '方向A类别2')">方向A类别2</div>
+                                        <div class="tag-select-option" data-value="方向A类别3" onclick="toggleOption('judge1', 0, '方向A类别3')">方向A类别3</div>
+                                        <div class="tag-select-option" data-value="方向A类别4" onclick="toggleOption('judge1', 0, '方向A类别4')">方向A类别4</div>
+                                        <div class="tag-select-option" data-value="方向A类别5" onclick="toggleOption('judge1', 0, '方向A类别5')">方向A类别5</div>
+                                        <div class="tag-select-option" data-value="方向B类别1" onclick="toggleOption('judge1', 0, '方向B类别1')">方向B类别1</div>
+                                        <div class="tag-select-option" data-value="方向B类别2" onclick="toggleOption('judge1', 0, '方向B类别2')">方向B类别2</div>
+                                        <div class="tag-select-option" data-value="方向B类别3" onclick="toggleOption('judge1', 0, '方向B类别3')">方向B类别3</div>
+                                        <div class="tag-select-option" data-value="方向B类别4" onclick="toggleOption('judge1', 0, '方向B类别4')">方向B类别4</div>
+                                        <div class="tag-select-option" data-value="方向B类别5" onclick="toggleOption('judge1', 0, '方向B类别5')">方向B类别5</div>
+                                        <div class="tag-select-option" data-value="语言1" onclick="toggleOption('judge1', 0, '语言1')">语言1</div>
+                                        <div class="tag-select-option" data-value="语言2" onclick="toggleOption('judge1', 0, '语言2')">语言2</div>
+                                        <div class="tag-select-option" data-value="级别" onclick="toggleOption('judge1', 0, '级别')">级别</div>
+                                        <div class="tag-select-option" data-value="时区" onclick="toggleOption('judge1', 0, '时区')">时区</div>
+                                        <div class="tag-select-option" data-value="评委" onclick="toggleOption('judge1', 0, '评委')">评委</div>
+                                    </div>
+                                    <button class="tag-select-toggle" onclick="toggleDropdown('judge1Dropdown_0')">▼</button>
+                                </div>
+                                <select class="rule-select condition-select" id="judge1Condition_0">
+                                    <option value="equals">等于</option>
+                                    <option value="notEquals">不等于</option>
+                                    <option value="contains">包含</option>
+                                    <option value="notContains">不包含</option>
+                                    <option value="greaterThan">大于</option>
+                                    <option value="lessThan">小于</option>
+                                    <option value="greaterOrEqual">大于等于</option>
+                                    <option value="lessOrEqual">小于等于</option>
+                                </select>
+                                <div class="tag-select-wrapper">
+                                    <div class="tag-select-tags" id="candidate1Tags_0" onclick="toggleDropdown('candidate1Dropdown_0')"><span class="tag-select-placeholder">请选择字段</span></div>
+                                    <div class="tag-select-dropdown" id="candidate1Dropdown_0">
+                                        <input type="text" class="tag-select-search" placeholder="搜索字段..." oninput="filterOptions('candidate1Dropdown_0', this.value)">
+                                        <div class="tag-select-option" data-value="候选人" onclick="toggleOption('candidate1', 0, '候选人')">候选人</div>
+                                        <div class="tag-select-option" data-value="组织1" onclick="toggleOption('candidate1', 0, '组织1')">组织1</div>
+                                        <div class="tag-select-option" data-value="组织2" onclick="toggleOption('candidate1', 0, '组织2')">组织2</div>
+                                        <div class="tag-select-option" data-value="方向A类别1" onclick="toggleOption('candidate1', 0, '方向A类别1')">方向A类别1</div>
+                                        <div class="tag-select-option" data-value="方向A类别2" onclick="toggleOption('candidate1', 0, '方向A类别2')">方向A类别2</div>
+                                        <div class="tag-select-option" data-value="方向B类别1" onclick="toggleOption('candidate1', 0, '方向B类别1')">方向B类别1</div>
+                                        <div class="tag-select-option" data-value="方向B类别2" onclick="toggleOption('candidate1', 0, '方向B类别2')">方向B类别2</div>
+                                        <div class="tag-select-option" data-value="语言1" onclick="toggleOption('candidate1', 0, '语言1')">语言1</div>
+                                        <div class="tag-select-option" data-value="语言2" onclick="toggleOption('candidate1', 0, '语言2')">语言2</div>
+                                        <div class="tag-select-option" data-value="时区" onclick="toggleOption('candidate1', 0, '时区')">时区</div>
+                                        <div class="tag-select-option" data-value="直属上级" onclick="toggleOption('candidate1', 0, '直属上级')">直属上级</div>
+                                        <div class="tag-select-option" data-value="级别" onclick="toggleOption('candidate1', 0, '级别')">级别</div>
+                                    </div>
+                                    <button class="tag-select-toggle" onclick="toggleDropdown('candidate1Dropdown_0')">▼</button>
+                                </div>
+                                <button class="rule-add-btn" onclick="addRuleRow('judges1')">+</button>
+                            </div>
+                        </div>
+                        <div class="rules-count">不超过10项</div>
+                    </div>
+
+                    <div class="rules-section" style="margin-top: 32px;">
+                        <h3 style="margin-bottom: 16px; color: #555; font-size: 16px;">评委表2配置（可多选）</h3>
+                        <div class="rules-header">
+                            <div class="col-index">序号</div>
+                            <div class="col-judge">评委表字段</div>
+                            <div class="col-condition">条件判定</div>
+                            <div class="col-candidate">候选人表字段</div>
+                            <div class="col-action"></div>
+                        </div>
+                        <div id="rulesContainer2">
+                            <div class="rule-row">
+                                <div class="rule-index">2-1</div>
+                                <div class="tag-select-wrapper">
+                                    <div class="tag-select-tags" id="judge2Tags_0" onclick="toggleDropdown('judge2Dropdown_0')"><span class="tag-select-placeholder">请选择字段</span></div>
+                                    <div class="tag-select-dropdown" id="judge2Dropdown_0">
+                                        <input type="text" class="tag-select-search" placeholder="搜索字段..." oninput="filterOptions('judge2Dropdown_0', this.value)">
+                                        <div class="tag-select-option" data-value="组织1" onclick="toggleOption('judge2', 0, '组织1')">组织1</div>
+                                        <div class="tag-select-option" data-value="组织2" onclick="toggleOption('judge2', 0, '组织2')">组织2</div>
+                                        <div class="tag-select-option" data-value="方向A类别1" onclick="toggleOption('judge2', 0, '方向A类别1')">方向A类别1</div>
+                                        <div class="tag-select-option" data-value="方向A类别2" onclick="toggleOption('judge2', 0, '方向A类别2')">方向A类别2</div>
+                                        <div class="tag-select-option" data-value="方向A类别3" onclick="toggleOption('judge2', 0, '方向A类别3')">方向A类别3</div>
+                                        <div class="tag-select-option" data-value="方向A类别4" onclick="toggleOption('judge2', 0, '方向A类别4')">方向A类别4</div>
+                                        <div class="tag-select-option" data-value="方向A类别5" onclick="toggleOption('judge2', 0, '方向A类别5')">方向A类别5</div>
+                                        <div class="tag-select-option" data-value="方向B类别1" onclick="toggleOption('judge2', 0, '方向B类别1')">方向B类别1</div>
+                                        <div class="tag-select-option" data-value="方向B类别2" onclick="toggleOption('judge2', 0, '方向B类别2')">方向B类别2</div>
+                                        <div class="tag-select-option" data-value="方向B类别3" onclick="toggleOption('judge2', 0, '方向B类别3')">方向B类别3</div>
+                                        <div class="tag-select-option" data-value="方向B类别4" onclick="toggleOption('judge2', 0, '方向B类别4')">方向B类别4</div>
+                                        <div class="tag-select-option" data-value="方向B类别5" onclick="toggleOption('judge2', 0, '方向B类别5')">方向B类别5</div>
+                                        <div class="tag-select-option" data-value="语言1" onclick="toggleOption('judge2', 0, '语言1')">语言1</div>
+                                        <div class="tag-select-option" data-value="语言2" onclick="toggleOption('judge2', 0, '语言2')">语言2</div>
+                                        <div class="tag-select-option" data-value="级别" onclick="toggleOption('judge2', 0, '级别')">级别</div>
+                                        <div class="tag-select-option" data-value="时区" onclick="toggleOption('judge2', 0, '时区')">时区</div>
+                                        <div class="tag-select-option" data-value="评委" onclick="toggleOption('judge2', 0, '评委')">评委</div>
+                                    </div>
+                                    <button class="tag-select-toggle" onclick="toggleDropdown('judge2Dropdown_0')">▼</button>
+                                </div>
+                                <select class="rule-select condition-select" id="judge2Condition_0">
+                                    <option value="equals">等于</option>
+                                    <option value="notEquals">不等于</option>
+                                    <option value="contains">包含</option>
+                                    <option value="notContains">不包含</option>
+                                    <option value="greaterThan">大于</option>
+                                    <option value="lessThan">小于</option>
+                                    <option value="greaterOrEqual">大于等于</option>
+                                    <option value="lessOrEqual">小于等于</option>
+                                </select>
+                                <div class="tag-select-wrapper">
+                                    <div class="tag-select-tags" id="candidate2Tags_0" onclick="toggleDropdown('candidate2Dropdown_0')"><span class="tag-select-placeholder">请选择字段</span></div>
+                                    <div class="tag-select-dropdown" id="candidate2Dropdown_0">
+                                        <input type="text" class="tag-select-search" placeholder="搜索字段..." oninput="filterOptions('candidate2Dropdown_0', this.value)">
+                                        <div class="tag-select-option" data-value="候选人" onclick="toggleOption('candidate2', 0, '候选人')">候选人</div>
+                                        <div class="tag-select-option" data-value="组织1" onclick="toggleOption('candidate2', 0, '组织1')">组织1</div>
+                                        <div class="tag-select-option" data-value="组织2" onclick="toggleOption('candidate2', 0, '组织2')">组织2</div>
+                                        <div class="tag-select-option" data-value="方向A类别1" onclick="toggleOption('candidate2', 0, '方向A类别1')">方向A类别1</div>
+                                        <div class="tag-select-option" data-value="方向A类别2" onclick="toggleOption('candidate2', 0, '方向A类别2')">方向A类别2</div>
+                                        <div class="tag-select-option" data-value="方向B类别1" onclick="toggleOption('candidate2', 0, '方向B类别1')">方向B类别1</div>
+                                        <div class="tag-select-option" data-value="方向B类别2" onclick="toggleOption('candidate2', 0, '方向B类别2')">方向B类别2</div>
+                                        <div class="tag-select-option" data-value="语言1" onclick="toggleOption('candidate2', 0, '语言1')">语言1</div>
+                                        <div class="tag-select-option" data-value="语言2" onclick="toggleOption('candidate2', 0, '语言2')">语言2</div>
+                                        <div class="tag-select-option" data-value="时区" onclick="toggleOption('candidate2', 0, '时区')">时区</div>
+                                        <div class="tag-select-option" data-value="直属上级" onclick="toggleOption('candidate2', 0, '直属上级')">直属上级</div>
+                                        <div class="tag-select-option" data-value="级别" onclick="toggleOption('candidate2', 0, '级别')">级别</div>
+                                    </div>
+                                    <button class="tag-select-toggle" onclick="toggleDropdown('candidate2Dropdown_0')">▼</button>
+                                </div>
+                                <button class="rule-add-btn" onclick="addRuleRow('judges2')">+</button>
+                            </div>
+                        </div>
+                        <div class="rules-count">不超过10项</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">🔧 高级匹配选项</h2>
+            <div class="advanced-options">
+                <div class="option-item">
+                    <input type="checkbox" class="option-checkbox" id="levelProximity">
+                    <label class="option-label">级别就近匹配：优先选择与候选人级别相近的评委</label>
+                </div>
+                <div class="option-item">
+                    <input type="checkbox" class="option-checkbox" id="loadBalance">
+                    <label class="option-label">均衡评委评审负载：尽可能使每个评委的评审量均匀分布</label>
+                </div>
+                <div class="option-item">
+                    <input type="checkbox" class="option-checkbox" id="failureStrategy">
+                    <label class="option-label">是否严格匹配</label>
+                </div>
+                <div class="failure-strategy" id="failureStrategyPanel">
+                    <div style="margin-bottom: 12px;">
+                        <input type="radio" name="failureMode" value="strict" id="failureStrict" checked>
+                        <label for="failureStrict">严格遵守所有匹配条件，对应评委位置允许为空</label>
+                    </div>
+                    <div>
+                        <input type="radio" name="failureMode" value="partial" id="failurePartial">
+                        <label for="failurePartial">严格遵守部分匹配条件，其余条件优先满足</label>
+                        <div style="margin-left: 24px; margin-top: 8px;">
+                            <span>严格遵守的匹配条件序号：</span>
+                            <div class="tag-select-wrapper" style="width: 250px; display: inline-block; vertical-align: middle;">
+                                <div class="tag-select-tags" id="strictRulesTags" onclick="toggleDropdown('strictRulesDropdown')"><span class="tag-select-placeholder">请选择规则序号</span></div>
+                                <div class="tag-select-dropdown" id="strictRulesDropdown">
+                                    <input type="text" class="tag-select-search" placeholder="搜索序号..." oninput="filterOptions('strictRulesDropdown', this.value)">
+                                    <div id="strictRulesOptions"></div>
+                                </div>
+                                <button class="tag-select-toggle" onclick="toggleDropdown('strictRulesDropdown')">▼</button>
+                            </div>
+                            <input type="hidden" id="strictRules" value="">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="btn-section">
+                <button class="match-btn" id="matchBtn" onclick="executeMatch()">确认匹配</button>
+                <button class="match-btn rematch-btn" id="rematchBtn" onclick="executeRematch()" style="display: none;">重新匹配</button>
+                <span id="matchStatus" style="margin-left: 16px; color: #28a745; font-weight: bold; display: none;">✅ 匹配完成</span>
+            </div>
+            <div id="matchResult" style="display: none;">
+                <div class="match-result">
+                    <h3 style="margin-bottom: 16px; color: #28a745;">✅ 匹配完成</h3>
+                    <div class="result-summary">
+                        <div class="summary-item">候选人总数：<span class="summary-value" id="totalCandidates">-</span></div>
+                        <div class="summary-item">评委表1评委数：<span class="summary-value" id="totalJudges1">-</span></div>
+                        <div class="summary-item">评委表2评委数：<span class="summary-value" id="totalJudges2">-</span></div>
+                        <div class="summary-item">匹配成功率：<span class="summary-value" id="matchRate">-</span></div>
+                    </div>
+                </div>
+                <div class="download-section">
+                    <a href="#" class="download-btn" id="downloadResult" download="候选人评委匹配结果.xlsx">📥 下载候选人匹配结果</a>
+                    <a href="#" class="download-btn secondary" id="downloadWorkload" download="评委工作量统计结果.xlsx">📥 下载评委工作量统计</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
